@@ -88,7 +88,7 @@ npx wxt                 # 开发模式（启动浏览器加载扩展，热重载
 ```
 
 - 入口：`entrypoints/content.ts`、`entrypoints/popup/*`；清单配置 `wxt.config.ts`；图标在 `public/icon/`
-- 商店自动发布：`.github/workflows/release-extension.yml`（手动触发或打 `ext-v*` tag），用仓库 Secrets 里的 Chrome / AMO 凭证；所需 7 个 Secret 的获取路径、首次上架步骤见 [`docs/publish-extension.md`](docs/publish-extension.md)
+- 商店自动发布：`.github/workflows/release-extension.yml`（手动触发或打 `ext-v*` tag）→ **Firefox AMO + Microsoft Edge**；Chrome 暂未启用（$5 注册费），打包保留、提交步骤注释在 workflow 里。所需 Secret 及首次上架步骤见 [`docs/publish-extension.md`](docs/publish-extension.md)
 - 店铺截图已放在 `docs/screenshots/`（1280×800）
 - Firefox 审核需要的源码说明：`SOURCE_CODE_REVIEW.md`
 

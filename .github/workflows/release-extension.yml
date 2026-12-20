@@ -1,8 +1,13 @@
-name: Release extension (Chrome + Firefox)
+name: Release extension (Firefox + Edge)
 
+# 当前启用：Firefox AMO（免费）+ Microsoft Edge Add-ons（免费，用 Chrome 的 zip）。
+# Chrome Web Store 暂未启用（需要一次性 $5 开发者注册费），打包流程保留，提交步骤已注释在下方，
+# 以后要启用时配好 4 个 CHROME_* secret 并取消注释即可（见 docs/publish-extension.md）。
+#
 # 触发方式：
-#   1) 手动：Actions → Release extension → Run workflow（dry_run 默认勾选，只校验凭证与 zip，不真正提交）
-#   2) 打 tag：ext-v1.0.1 → 打包、提交到 Chrome Web Store / Firefox AMO、并创建 GitHub Release
+#   1) 手动：Actions → Release extension (Firefox + Edge) → Run workflow
+#      （dry_run 默认勾选：只打包 + wxt submit --dry-run 校验凭证，不真正提交）
+#   2) 打 tag：ext-v1.0.1 → 打包、提交 Firefox AMO + Edge、创建 GitHub Release
 on:
   workflow_dispatch:
     inputs:
@@ -40,7 +45,7 @@ jobs:
       - name: Build userscript + extension zips
         run: |
           npm run build            # 合并词典 → 体检 → 打 dist/freebuff-zh.user.js
-          npm run zip              # .output/*-chrome.zip
+          npm run zip              # .output/*-chrome.zip（Edge 用这个包；Chrome 商店暂不提交）
           npm run zip:firefox      # .output/*-firefox.zip + .output/*-sources.zip
 
       - name: List artifacts
@@ -58,33 +63,56 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run
         run: |
           npx wxt submit --dry-run \
-            --chrome-zip .output/*-chrome.zip \
             --firefox-zip .output/*-firefox.zip \
-            --firefox-sources-zip .output/*-sources.zip
+            --firefox-sources-zip .output/*-sources.zip \
+            --edge-zip .output/*-chrome.zip
         env:
-          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
-          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
-          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
-          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
           FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
 
-      - name: Submit to Chrome Web Store and Firefox AMO
+      - name: Submit to Firefox AMO and Edge Add-ons
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
         run: |
           npx wxt submit \
-            --chrome-zip .output/*-chrome.zip \
             --firefox-zip .output/*-firefox.zip \
-            --firefox-sources-zip .output/*-sources.zip
+            --firefox-sources-zip .output/*-sources.zip \
+            --edge-zip .output/*-chrome.zip
         env:
-          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
-          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
-          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
-          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
           FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+
+      # ── Chrome Web Store（已停用，保留待以后启用）──────────────────────────────
+      # 启用方法：配好 CHROME_EXTENSION_ID / CHROME_CLIENT_ID / CHROME_CLIENT_SECRET / CHROME_REFRESH_TOKEN
+      # 四个 secret，取消下面两段注释（并给上面的 submit 命令加回 --chrome-zip .output/*-chrome.zip）。
+      #
+      # - name: Chrome Web Store dry run (disabled)
+      #   if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+      #   run: |
+      #     npx wxt submit --dry-run --chrome-zip .output/*-chrome.zip
+      #   env:
+      #     CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+      #     CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+      #     CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+      #     CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+      #
+      # - name: Submit to Chrome Web Store (disabled)
+      #   if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+      #   run: |
+      #     npx wxt submit --chrome-zip .output/*-chrome.zip
+      #   env:
+      #     CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+      #     CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+      #     CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+      #     CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+      # ──────────────────────────────────────────────────────────────────────────
 
       - name: Create GitHub Release (tag builds only)
         if: startsWith(github.ref, 'refs/tags/ext-v')
@@ -93,7 +121,7 @@ jobs:
           name: ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            .output/*-chrome.zip
             .output/*-firefox.zip
             .output/*-sources.zip
+            .output/*-chrome.zip
             dist/freebuff-zh.user.js
