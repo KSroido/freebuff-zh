@@ -1,0 +1,25 @@
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 14px 14px 12px; width: 280px;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px; line-height: 1.55; color: #1f2328; background: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  body { background: #17191d; color: #e6edf3; }
+  .modes button { background: #21262d; color: #e6edf3; border-color: rgba(255,255,255,.18); }
+  .modes button.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .hint { opacity: .55; }
+  a { color: #6ea8fe; }
+}
+h1 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+#status { margin: 0 0 10px; font-size: 12px; opacity: .75; min-height: 18px; }
+.modes { display: flex; gap: 6px; margin-bottom: 10px; }
+.modes button {
+  flex: 1; padding: 5px 0; font-size: 12px; cursor: pointer;
+  border: 1px solid rgba(128,128,128,.35); border-radius: 6px; background: #f6f8fa; color: #1f2328;
+}
+.modes button.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+.modes button:disabled { opacity: .5; cursor: default; }
+.hint { margin: 0 0 8px; font-size: 11px; opacity: .6; }
+a { font-size: 12px; }

@@ -4,9 +4,9 @@
 //   import { createWxtHost } from '@/host/wxt';
 //   const host = await createWxtHost();          // 内部 await chrome.storage.local.get 预热缓存
 //   const engine = createEngine({ host, dict, settings });
-export async function createWxtHost({ storageKey = 'fbzh' } = {}) {
-  const store = new Map();   // 同步读缓存，写时异步落盘到 chrome.storage.local
-  const api = globalThis.chrome;
+export async function createWxtHost({ storageKey = 'fbzh', api: apiIn } = {}) {
+  const store = new Map();   // 同步读缓存，写时异步落盘到 storage.local
+  const api = apiIn || globalThis.browser || globalThis.chrome;
 
   try {
     const all = await api.storage.local.get(null);

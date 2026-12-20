@@ -1,0 +1,99 @@
+name: Release extension (Chrome + Firefox)
+
+# 触发方式：
+#   1) 手动：Actions → Release extension → Run workflow（dry_run 默认勾选，只校验凭证与 zip，不真正提交）
+#   2) 打 tag：ext-v1.0.1 → 打包、提交到 Chrome Web Store / Firefox AMO、并创建 GitHub Release
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只打包并 dry-run 校验凭证，不真正提交'
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'ext-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-extension-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build userscript + extension zips
+        run: |
+          npm run build            # 合并词典 → 体检 → 打 dist/freebuff-zh.user.js
+          npm run zip              # .output/*-chrome.zip
+          npm run zip:firefox      # .output/*-firefox.zip + .output/*-sources.zip
+
+      - name: List artifacts
+        run: ls -la .output/*.zip
+
+      - name: Upload zips as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: freebuff-zh-extension-zips
+          path: .output/*.zip
+          if-no-files-found: error
+
+      # 凭证全部来自仓库 Secrets（Settings → Secrets and variables → Actions）
+      - name: Dry run (validate zips + credentials)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: |
+          npx wxt submit --dry-run \
+            --chrome-zip .output/*-chrome.zip \
+            --firefox-zip .output/*-firefox.zip \
+            --firefox-sources-zip .output/*-sources.zip
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+
+      - name: Submit to Chrome Web Store and Firefox AMO
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+        run: |
+          npx wxt submit \
+            --chrome-zip .output/*-chrome.zip \
+            --firefox-zip .output/*-firefox.zip \
+            --firefox-sources-zip .output/*-sources.zip
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+
+      - name: Create GitHub Release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/ext-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            .output/*-chrome.zip
+            .output/*-firefox.zip
+            .output/*-sources.zip
+            dist/freebuff-zh.user.js

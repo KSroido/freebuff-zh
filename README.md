@@ -76,6 +76,22 @@ npm run build      # merge → check → build
 - Greasy Fork 发布时用**非压缩版** `dist/freebuff-zh.user.js`（Greasy Fork 规则禁止 obfuscated/minified 代码），发布后 Greasy Fork 会改写 `@downloadURL`/`@updateURL` 指向自己。
 - 词典热更新：面板里填 `https://cdn.jsdelivr.net/gh/KSroido/freebuff-zh@main/src/dict/zh.json` 即可，改词条 push 后用户下次打开页面自动拉新词典。
 
+## 浏览器扩展（Chrome / Firefox）
+
+同一份核心代码也打成扩展（WXT，清单权限只有 `storage` + `freebuff.com` 站点）：
+
+```bash
+npm ci
+npm run zip            # → .output/freebuff-zh-<ver>-chrome.zip（MV3）
+npm run zip:firefox    # → .output/freebuff-zh-<ver>-firefox.zip（MV2）+ -sources.zip（AMO 源码包）
+npx wxt                 # 开发模式（启动浏览器加载扩展，热重载）
+```
+
+- 入口：`entrypoints/content.ts`、`entrypoints/popup/*`；清单配置 `wxt.config.ts`；图标在 `public/icon/`
+- 商店自动发布：`.github/workflows/release-extension.yml`（手动触发或打 `ext-v*` tag），用仓库 Secrets 里的 Chrome / AMO 凭证；所需 7 个 Secret 的获取路径、首次上架步骤见 [`docs/publish-extension.md`](docs/publish-extension.md)
+- 店铺截图已放在 `docs/screenshots/`（1280×800）
+- Firefox 审核需要的源码说明：`SOURCE_CODE_REVIEW.md`
+
 ## 复用核心做 WXT 扩展
 
 ```ts
