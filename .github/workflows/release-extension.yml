@@ -1,13 +1,15 @@
-name: Release extension (Firefox + Edge)
+name: Release extension (Firefox)
 
-# 当前启用：Firefox AMO（免费）+ Microsoft Edge Add-ons（免费，用 Chrome 的 zip）。
-# Chrome Web Store 暂未启用（需要一次性 $5 开发者注册费），打包流程保留，提交步骤已注释在下方，
-# 以后要启用时配好 4 个 CHROME_* secret 并取消注释即可（见 docs/publish-extension.md）。
+# 当前只提交 Firefox AMO（免费）。
+# Edge Add-ons 与 Chrome Web Store 暂未启用：zip 照常打包并随 artifact/Release 发布，
+# 提交步骤在下方以注释保留（Edge 复用 -chrome.zip；Chrome 需一次性 $5 注册费）。
+# 以后要启用：配好对应 secret，把注释块取消注释、并把参数加回 submit 命令即可
+# （步骤见 docs/publish-extension.md 的附录）。
 #
 # 触发方式：
-#   1) 手动：Actions → Release extension (Firefox + Edge) → Run workflow
+#   1) 手动：Actions → Release extension (Firefox) → Run workflow
 #      （dry_run 默认勾选：只打包 + wxt submit --dry-run 校验凭证，不真正提交）
-#   2) 打 tag：ext-v1.0.1 → 打包、提交 Firefox AMO + Edge、创建 GitHub Release
+#   2) 打 tag：ext-v1.0.1 → 打包、提交 Firefox AMO、创建 GitHub Release
 on:
   workflow_dispatch:
     inputs:
@@ -45,7 +47,7 @@ jobs:
       - name: Build userscript + extension zips
         run: |
           npm run build            # 合并词典 → 体检 → 打 dist/freebuff-zh.user.js
-          npm run zip              # .output/*-chrome.zip（Edge 用这个包；Chrome 商店暂不提交）
+          npm run zip              # .output/*-chrome.zip（打包保留，Edge/Chrome 暂不提交）
           npm run zip:firefox      # .output/*-firefox.zip + .output/*-sources.zip
 
       - name: List artifacts
@@ -58,40 +60,39 @@ jobs:
           path: .output/*.zip
           if-no-files-found: error
 
-      # 凭证全部来自仓库 Secrets（Settings → Secrets and variables → Actions）
-      - name: Dry run (validate zips + credentials)
+      # Firefox AMO 凭证来自仓库 Secrets（Settings → Secrets and variables → Actions）
+      - name: Dry run (validate zips + Firefox credentials)
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run
         run: |
           npx wxt submit --dry-run \
             --firefox-zip .output/*-firefox.zip \
-            --firefox-sources-zip .output/*-sources.zip \
-            --edge-zip .output/*-chrome.zip
+            --firefox-sources-zip .output/*-sources.zip
         env:
           FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
-          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
-          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
-          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
 
-      - name: Submit to Firefox AMO and Edge Add-ons
+      - name: Submit to Firefox AMO
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
         run: |
           npx wxt submit \
             --firefox-zip .output/*-firefox.zip \
-            --firefox-sources-zip .output/*-sources.zip \
-            --edge-zip .output/*-chrome.zip
+            --firefox-sources-zip .output/*-sources.zip
         env:
           FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
-          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
-          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
-          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
 
+      # ── Edge Add-ons（已停用，保留待以后启用）──────────────────────────────────
+      # 启用方法：配好 EDGE_PRODUCT_ID / EDGE_CLIENT_ID / EDGE_API_KEY 三个 secret，
+      # 给上面的 submit 命令加回  --edge-zip .output/*-chrome.zip  并添加下面 env：
+      #   EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+      #   EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+      #   EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+      #
       # ── Chrome Web Store（已停用，保留待以后启用）──────────────────────────────
       # 启用方法：配好 CHROME_EXTENSION_ID / CHROME_CLIENT_ID / CHROME_CLIENT_SECRET / CHROME_REFRESH_TOKEN
-      # 四个 secret，取消下面两段注释（并给上面的 submit 命令加回 --chrome-zip .output/*-chrome.zip）。
+      # 四个 secret，取消下面两段注释，并给上面的 submit 命令加回 --chrome-zip .output/*-chrome.zip。
       #
       # - name: Chrome Web Store dry run (disabled)
       #   if: github.event_name == 'workflow_dispatch' && inputs.dry_run
