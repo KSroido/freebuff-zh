@@ -1,9 +1,12 @@
 // ==UserScript==
 // @name         Freebuff 中文化插件
-// @namespace    freebuff-zh
+// @namespace    https://github.com/KSroido/freebuff-zh
 // @version      1.0.0
 // @description  Freebuff 网站中文化：词典整句替换 + 归一化容错 + 漏译收集。参考 github-chinese 的做法，非机器翻译。
-// @author       freebuff-zh
+// @author       KSroido
+// @homepageURL  https://github.com/KSroido/freebuff-zh
+// @supportURL   https://github.com/KSroido/freebuff-zh/issues
+// @license      MIT
 // @match        https://freebuff.com/*
 // @match        https://www.freebuff.com/*
 // @run-at       document-start
@@ -15,7 +18,8 @@
 // @grant        GM_addStyle
 // @connect      cdn.jsdelivr.net
 // @connect      raw.githubusercontent.com
-// @connect      *
+// @downloadURL  https://cdn.jsdelivr.net/gh/KSroido/freebuff-zh@main/dist/freebuff-zh.user.js
+// @updateURL    https://cdn.jsdelivr.net/gh/KSroido/freebuff-zh@main/dist/freebuff-zh.user.js
 // @noframes
 // ==/UserScript==
 

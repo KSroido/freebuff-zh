@@ -68,16 +68,13 @@ npm run build      # merge → check → build
 
 `merge.mjs` 会对归一化后撞键的条目报冲突并保留优先级高的（`tr-a1` > `tr-split` > `tr-fix` > 其余 > `tr-docs`）；`check.mjs` 会校验 JSON、空值、不含中文的译文、归一化重复以及候选覆盖率。
 
-## 发布更新（可选）
+## 发布 / 安装
 
-`@updateURL` / `@downloadURL` 还没填（等放到仓库后再加）。国内环境别用 `raw.githubusercontent.com`，用 jsDelivr：
-
-```
-// @downloadURL  https://cdn.jsdelivr.net/gh/<user>/<repo>@main/dist/freebuff-zh.user.js
-// @updateURL    https://cdn.jsdelivr.net/gh/<user>/<repo>@main/dist/freebuff-zh.user.js
-```
-
-词典热更新则把 `zh.json` 一并放进去，在面板里填 `https://cdn.jsdelivr.net/gh/<user>/<repo>@main/src/dict/zh.json` 即可。
+- 仓库：https://github.com/KSroido/freebuff-zh
+- 直接安装（jsDelivr CDN）：https://cdn.jsdelivr.net/gh/KSroido/freebuff-zh@main/dist/freebuff-zh.user.js
+- `@downloadURL` / `@updateURL` 已指向上面的 jsDelivr 地址（国内可访问，不用 `raw.githubusercontent.com`）；油猴会自动跟 `main` 分支的 `dist/freebuff-zh.user.js` 检查更新，所以**发新版只需 `npm version patch && npm run build && git push`**。
+- Greasy Fork 发布时用**非压缩版** `dist/freebuff-zh.user.js`（Greasy Fork 规则禁止 obfuscated/minified 代码），发布后 Greasy Fork 会改写 `@downloadURL`/`@updateURL` 指向自己。
+- 词典热更新：面板里填 `https://cdn.jsdelivr.net/gh/KSroido/freebuff-zh@main/src/dict/zh.json` 即可，改词条 push 后用户下次打开页面自动拉新词典。
 
 ## 复用核心做 WXT 扩展
 
