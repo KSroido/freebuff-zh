@@ -560,10 +560,10 @@
       const list = settings2.excludedPaths || ["/app", "/app-builder"];
       return list.some((x) => p === x || p.startsWith(x + "/"));
     }
-    function excludedElement(el) {
-      if (!el || el.nodeType !== 1) return false;
-      if (el.id === "fb-zh-root") return true;
-      return el.matches(EXCLUDE_SELECTOR);
+    function excludedElement(el2) {
+      if (!el2 || el2.nodeType !== 1) return false;
+      if (el2.id === "fb-zh-root") return true;
+      return el2.matches(EXCLUDE_SELECTOR);
     }
     function eachText(root, cb) {
       if (!root) return;
@@ -617,8 +617,8 @@
       if (st && raw === st.out) return;
       if (hasCJK(trimmed)) return;
       if (!hasWords(trimmed)) return;
-      for (let el = node.parentElement, i = 0; el && i < 4; el = el.parentElement, i++) {
-        if (isCollapsed(el)) return;
+      for (let el2 = node.parentElement, i = 0; el2 && i < 4; el2 = el2.parentElement, i++) {
+        if (isCollapsed(el2)) return;
       }
       const splitWord = isSplitWordNode(node);
       if (splitWord) {
@@ -676,10 +676,10 @@
       if (gpText.length < 20) return false;
       return withSpace / same >= 0.5 || /[.!?]$/.test(gpText);
     }
-    function isInlineOnly(el) {
-      if (el.querySelector(INTERACTIVE)) return false;
-      if (el.querySelector("pre, video, canvas, iframe, input, textarea")) return false;
-      const desc = [...el.querySelectorAll("*")].filter((d) => d.tagName !== "SVG" && !d.ownerSVGElement);
+    function isInlineOnly(el2) {
+      if (el2.querySelector(INTERACTIVE)) return false;
+      if (el2.querySelector("pre, video, canvas, iframe, input, textarea")) return false;
+      const desc = [...el2.querySelectorAll("*")].filter((d) => d.tagName !== "SVG" && !d.ownerSVGElement);
       if (desc.length > MAX_SLOTS) return false;
       for (const d of desc) {
         if (d.tagName === "BR" || d.tagName === "IMG") continue;
@@ -688,7 +688,7 @@
       }
       return true;
     }
-    function collectSlots(el) {
+    function collectSlots(el2) {
       const slots = [];
       const brs = [];
       let hasAnchor = false;
@@ -719,7 +719,7 @@
           }
         }
       };
-      walk(el, false);
+      walk(el2, false);
       return { slots, brs, hasAnchor };
     }
     const slotOrig = /* @__PURE__ */ new WeakMap();
@@ -731,7 +731,7 @@
       if (so !== void 0) return so;
       return node.nodeValue;
     }
-    function joinedFromSlots(el) {
+    function joinedFromSlots(el2) {
       let out = "";
       const walk = (parent, isRoot) => {
         for (let c = parent.firstChild; c; c = c.nextSibling) {
@@ -749,7 +749,7 @@
           }
         }
       };
-      walk(el, true);
+      walk(el2, true);
       return out;
     }
     const pendingCount = /* @__PURE__ */ new WeakMap();
@@ -761,11 +761,11 @@
     function tryCollapse(textNode, opts = {}) {
       const shouldRecord = opts.recordMissing !== false;
       const force = opts.force === true || (pendingCount.get(textNode) || 0) >= 1;
-      let el = textNode.parentElement;
-      if (!el) return false;
-      if (excludedElement(el)) return false;
-      if (el.childNodes.length === 1 && el.children.length === 0) {
-        const p = el.parentElement;
+      let el2 = textNode.parentElement;
+      if (!el2) return false;
+      if (excludedElement(el2)) return false;
+      if (el2.childNodes.length === 1 && el2.children.length === 0) {
+        const p = el2.parentElement;
         if (!p) return false;
         let chunks = 0;
         for (const c of p.childNodes) {
@@ -775,7 +775,7 @@
         if (chunks <= 1) return false;
       }
       let target = null;
-      let cur = el;
+      let cur = el2;
       for (let i = 0; i < 5 && cur && cur !== document.body; i++, cur = cur.parentElement) {
         if (excludedElement(cur)) break;
         if (cur.children.length === 0 && cur.childNodes.length < 2) continue;
@@ -842,18 +842,18 @@
       }
       return [zh];
     }
-    function isCollapsed(el) {
-      const w = wrapState.get(el);
+    function isCollapsed(el2) {
+      const w = wrapState.get(el2);
       if (!w) return false;
       if (w.items.length && !w.items[0][0].isConnected) {
-        wrapState.delete(el);
-        wrapStates.delete(el);
+        wrapState.delete(el2);
+        wrapStates.delete(el2);
         return false;
       }
       return true;
     }
-    function applyCollapse({ el, slots, brs, joined, rawJoined }, hit) {
-      const prev = wrapState.get(el);
+    function applyCollapse({ el: el2, slots, brs, joined, rawJoined }, hit) {
+      const prev = wrapState.get(el2);
       const zh = fitPunct(hit.zh, rawJoined || joined);
       if (prev && prev.out === zh) return;
       let pieces;
@@ -876,8 +876,8 @@
       }
       for (const s of slots) if (slotOrig.get(s.node) === void 0) slotOrig.set(s.node, s.orig);
       const out = zh;
-      wrapState.set(el, { items, out });
-      wrapStates.add(el);
+      wrapState.set(el2, { items, out });
+      wrapStates.add(el2);
       state.stats.collapsed++;
       if (hit.kind === "fuzzy") state.stats.fuzzy++;
     }
@@ -887,14 +887,14 @@
       if (!scope.querySelectorAll) return;
       const els = [];
       if (scope.nodeType === 1 && scope.matches("[placeholder],[title],[aria-label],[alt]")) els.push(scope);
-      for (const el of scope.querySelectorAll("[placeholder],[title],[aria-label],[alt]")) els.push(el);
-      for (const el of els) {
-        if (el.id === "fb-zh-root") continue;
-        if (el.matches && el.matches('[data-fb-zh-skip], .notranslate, [translate="no"]')) continue;
-        const anc = el.closest ? el.closest(EXCLUDE_SELECTOR) : null;
-        if (anc && anc !== el) continue;
+      for (const el2 of scope.querySelectorAll("[placeholder],[title],[aria-label],[alt]")) els.push(el2);
+      for (const el2 of els) {
+        if (el2.id === "fb-zh-root") continue;
+        if (el2.matches && el2.matches('[data-fb-zh-skip], .notranslate, [translate="no"]')) continue;
+        const anc = el2.closest ? el2.closest(EXCLUDE_SELECTOR) : null;
+        if (anc && anc !== el2) continue;
         for (const a of ATTRS) {
-          const v = el.getAttribute(a);
+          const v = el2.getAttribute(a);
           if (!v) continue;
           const trimmed = v.trim();
           if (!trimmed || hasCJK(trimmed) || !hasWords(trimmed)) continue;
@@ -903,13 +903,13 @@
             recordMissing(trimmed);
             continue;
           }
-          let map = attrState.get(el);
-          if (!map) attrState.set(el, map = /* @__PURE__ */ new Map());
+          let map = attrState.get(el2);
+          if (!map) attrState.set(el2, map = /* @__PURE__ */ new Map());
           const cur = map.get(a);
           if (cur && cur.out === v) continue;
           const zh = fitPunct(hit.zh, trimmed);
           const out = settings2.mode === "bi" ? `${trimmed}（${zh}）` : zh;
-          el.setAttribute(a, out);
+          el2.setAttribute(a, out);
           map.set(a, { orig: v, out });
           state.stats.attrs++;
         }
@@ -964,18 +964,18 @@
           textState.delete(t);
         }
       });
-      for (const el of [...wrapStates]) {
-        const w = wrapState.get(el);
+      for (const el2 of [...wrapStates]) {
+        const w = wrapState.get(el2);
         if (!w) continue;
         for (const [node, orig] of w.items) node.nodeValue = orig;
-        wrapState.delete(el);
+        wrapState.delete(el2);
       }
       wrapStates.clear();
-      for (const el of document.querySelectorAll("[placeholder],[title],[aria-label],[alt]")) {
-        const map = attrState.get(el);
+      for (const el2 of document.querySelectorAll("[placeholder],[title],[aria-label],[alt]")) {
+        const map = attrState.get(el2);
         if (!map) continue;
-        for (const [a, { orig }] of map) el.setAttribute(a, orig);
-        attrState.delete(el);
+        for (const [a, { orig }] of map) el2.setAttribute(a, orig);
+        attrState.delete(el2);
       }
       if (document.title !== state.origTitle) document.title = state.origTitle;
     }
@@ -1158,42 +1158,21 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .toast { position: fixed; right: 16px; bottom: 100px; z-index: 2147483647; background: #1f6feb; color: #fff; padding: 6px 12px;
   border-radius: 8px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.3); opacity: 0; transition: opacity .15s; pointer-events: none; }
 `;
-  var HTML = `
-<button class="fab" title="Freebuff 中文设置">中</button>
-<div class="panel" style="display:none">
-  <h3>Freebuff 中文 · 设置</h3>
-  <div class="sub"></div>
-  <div class="row"><span>模式</span>
-    <div class="seg">
-      <label><input type="radio" name="mode" value="zh">仅中文</label>
-      <label><input type="radio" name="mode" value="bi">中英对照</label>
-      <label><input type="radio" name="mode" value="off">原文（关闭）</label>
-    </div>
-  </div>
-  <div class="row"><label><input type="checkbox" class="fuzzy">长句模糊匹配（近似句也套用已有译文）</label></div>
-  <div class="row"><div class="stats"></div></div>
-  <div class="row">
-    <button class="btn primary" data-act="rescan">重新扫描</button>
-    <button class="btn" data-act="export">导出漏译 JSON</button>
-    <button class="btn" data-act="copy">复制漏译</button>
-    <button class="btn" data-act="clear">清空漏译</button>
-  </div>
-  <div class="row">
-    <div style="flex:1">
-      <div style="font-size:12px;margin-bottom:4px">词典热更新（改词条不用重装脚本）</div>
-      <input type="text" class="dicturl" placeholder="可选：词典 JSON 的 CDN 地址（jsDelivr / 自己的 Worker）">
-      <div class="hint">留空 = 只用脚本内置词典。填地址后点「拉取词典」。</div>
-      <div style="margin-top:6px;display:flex;gap:6px">
-        <button class="btn" data-act="fetchdict">拉取词典</button>
-        <button class="btn" data-act="clearcache">清缓存</button>
-      </div>
-    </div>
-  </div>
-  <div class="hint">匹配顺序：归一化整句 → 变量句正则 → 长句模糊。没翻译的句子会进「漏译」列表，导出后补进词典即可。<br>
-  只在 <code>freebuff.com</code> 生效；<code>/app</code> 工作区不翻译。</div>
-</div>
-<div class="toast"></div>
-`;
+  function el(tag, props = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k === "style") node.style.cssText = v;
+      else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v);
+    }
+    for (const c of [].concat(children)) {
+      if (c == null || c === false) continue;
+      node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    }
+    return node;
+  }
   function createPanel({ host: host2, engine: engine2, settings: settings2, version, save, createMergedDict }) {
     let open = false;
     let rootEl, shadow, panelEl, statsEl, subEl, toastEl, urlInput;
@@ -1207,52 +1186,57 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
       const style = document.createElement("style");
       style.textContent = STYLE;
       shadow.appendChild(style);
-      const wrap = document.createElement("div");
-      wrap.innerHTML = HTML;
-      shadow.appendChild(wrap);
-      panelEl = shadow.querySelector(".panel");
-      statsEl = shadow.querySelector(".stats");
-      subEl = shadow.querySelector(".sub");
-      toastEl = shadow.querySelector(".toast");
-      urlInput = shadow.querySelector(".dicturl");
-      urlInput.value = settings2.dictUrl || "";
-      shadow.querySelector(".fab").addEventListener("click", () => toggle());
-      shadow.querySelectorAll("input[name=mode]").forEach((r) => {
-        if (r.value === settings2.mode) r.checked = true;
-        r.addEventListener("change", () => {
-          if (!r.checked) return;
-          settings2.mode = r.value;
-          engine2.setMode(r.value);
+      const fab = el("button", { class: "fab", title: "Freebuff 中文设置", text: "中" });
+      fab.addEventListener("click", () => toggle());
+      subEl = el("div", { class: "sub" });
+      statsEl = el("div", { class: "stats" });
+      toastEl = el("div", { class: "toast" });
+      const modeInputs = [];
+      const seg = el("div", { class: "seg" });
+      for (const [val, labelText] of [["zh", "仅中文"], ["bi", "中英对照"], ["off", "原文（关闭）"]]) {
+        const input = el("input", { type: "radio", name: "mode", value: val });
+        if (settings2.mode === val) input.checked = true;
+        input.addEventListener("change", () => {
+          if (!input.checked) return;
+          settings2.mode = val;
+          engine2.setMode(val);
           persist();
           refresh();
         });
-      });
-      const fz = shadow.querySelector(".fuzzy");
-      fz.checked = settings2.fuzzy !== false;
-      fz.addEventListener("change", () => {
-        settings2.fuzzy = fz.checked;
+        modeInputs.push(input);
+        seg.appendChild(el("label", {}, [input, document.createTextNode(labelText)]));
+      }
+      const fuzzyInput = el("input", { type: "checkbox", class: "fuzzy" });
+      fuzzyInput.checked = settings2.fuzzy !== false;
+      fuzzyInput.addEventListener("change", () => {
+        settings2.fuzzy = fuzzyInput.checked;
         engine2.setMode(settings2.mode);
         persist();
         refresh();
       });
-      shadow.querySelector("[data-act=rescan]").addEventListener("click", () => {
-        engine2.rescan();
-        refresh();
-      });
-      shadow.querySelector("[data-act=export]").addEventListener("click", () => {
-        host2.download("freebuff-zh-missing.json", engine2.exportMissing());
-        toast("已导出漏译 JSON");
-      });
-      shadow.querySelector("[data-act=copy]").addEventListener("click", async () => {
-        const ok = await host2.copy(JSON.stringify(engine2.missingAsObject(), null, 1));
-        toast(ok ? "已复制漏译列表到剪贴板" : "复制失败，请用导出");
-      });
-      shadow.querySelector("[data-act=clear]").addEventListener("click", () => {
-        engine2.clearMissing();
-        refresh();
-        toast("已清空漏译");
-      });
-      shadow.querySelector("[data-act=fetchdict]").addEventListener("click", async () => {
+      const btn = (text, onClick, primary = false) => el("button", { class: primary ? "btn primary" : "btn", text, onclick: onClick });
+      const actions = el("div", { class: "row" }, [
+        btn("重新扫描", () => {
+          engine2.rescan();
+          refresh();
+        }, true),
+        btn("导出漏译 JSON", () => {
+          host2.download("freebuff-zh-missing.json", engine2.exportMissing());
+          toast("已导出漏译 JSON");
+        }),
+        btn("复制漏译", async () => {
+          const ok = await host2.copy(JSON.stringify(engine2.missingAsObject(), null, 1));
+          toast(ok ? "已复制漏译列表到剪贴板" : "复制失败，请用导出");
+        }),
+        btn("清空漏译", () => {
+          engine2.clearMissing();
+          refresh();
+          toast("已清空漏译");
+        })
+      ]);
+      urlInput = el("input", { type: "text", class: "dicturl", placeholder: "可选：词典 JSON 的 CDN 地址（jsDelivr / 自己的 Worker）" });
+      urlInput.value = settings2.dictUrl || "";
+      const fetchBtn = btn("拉取词典", async () => {
         const url = urlInput.value.trim();
         if (!url) {
           toast("请先填写词典地址");
@@ -1277,13 +1261,44 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
           toast("词典 JSON 解析失败");
         }
       });
-      shadow.querySelector("[data-act=clearcache]").addEventListener("click", () => {
+      const clearCacheBtn = btn("清缓存", () => {
         host2.storage.set("fbzh.remoteDict", "");
         settings2.dictUrl = "";
         urlInput.value = "";
         persist();
         toast("已清空远程词典缓存，刷新页面后生效");
       });
+      const dictRow = el("div", { class: "row" }, [
+        el("div", { style: "flex:1" }, [
+          el("div", { style: "font-size:12px;margin-bottom:4px", text: "词典热更新（改词条不用重装脚本）" }),
+          urlInput,
+          el("div", { class: "hint", text: "留空 = 只用脚本内置词典。填地址后点「拉取词典」。" }),
+          el("div", { style: "margin-top:6px;display:flex;gap:6px" }, [fetchBtn, clearCacheBtn])
+        ])
+      ]);
+      const footer = el("div", { class: "hint" }, [
+        "匹配顺序：归一化整句 → 变量句正则 → 长句模糊。没翻译的句子会进「漏译」列表，导出后补进词典即可。",
+        el("br"),
+        "只在 ",
+        el("code", { text: "freebuff.com" }),
+        " 生效；",
+        el("code", { text: "/app" }),
+        " 工作区不翻译。"
+      ]);
+      panelEl = el("div", { class: "panel" }, [
+        el("h3", { text: "Freebuff 中文 · 设置" }),
+        subEl,
+        el("div", { class: "row" }, [el("span", { text: "模式" }), seg]),
+        el("div", { class: "row" }, [el("label", {}, [fuzzyInput, document.createTextNode("长句模糊匹配（近似句也套用已有译文）")])]),
+        el("div", { class: "row" }, [statsEl]),
+        actions,
+        dictRow,
+        footer
+      ]);
+      panelEl.style.display = "none";
+      shadow.appendChild(fab);
+      shadow.appendChild(panelEl);
+      shadow.appendChild(toastEl);
       (document.body || document.documentElement).appendChild(rootEl);
       refresh();
     }

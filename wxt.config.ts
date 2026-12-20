@@ -22,7 +22,11 @@ export default defineConfig({
           browser_specific_settings: {
             gecko: {
               id: 'freebuff-zh@ksroido.github.io',
-              strict_min_version: '115.0',
+              strict_min_version: '140.0',
+              // AMO 自 2025-11-03 起强制要求声明；本扩展不收集、不传输任何用户数据
+              data_collection_permissions: {
+                required: ['none'],
+              },
             },
           },
         }

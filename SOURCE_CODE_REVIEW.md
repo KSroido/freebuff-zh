@@ -19,5 +19,6 @@ npm run zip:firefox       # 同上的 zip + sources.zip
 
 - 只在 `https://freebuff.com/*` 与 `https://www.freebuff.com/*` 注入 content script，`run-at: document_start`
 - 只申请 `storage` 权限（保存用户设置与漏译列表）
+- `browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`：扩展不收集、不传输任何用户数据
 - 不发起任何网络请求，除非用户在设置面板里自己填了「词典热更新地址」（默认留空）
 - `/app` 工作区、`code/pre/textarea/contenteditable` 不翻译

@@ -1,4 +1,5 @@
 // 设置面板：Shadow DOM 隔离，避免被站点样式影响，也避免被引擎自己再翻译一遍。
+// 用 DOM API 构建（不用 innerHTML），避免 AMO 的 "Unsafe assignment to innerHTML" 警告。
 // 通过 host 适配器操作存储/下载/剪贴板，WXT 版可以换成 popup + options 页面复用同一套逻辑。
 const STYLE = `
 :host { all: initial; }
@@ -36,42 +37,22 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   border-radius: 8px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.3); opacity: 0; transition: opacity .15s; pointer-events: none; }
 `;
 
-const HTML = `
-<button class="fab" title="Freebuff 中文设置">中</button>
-<div class="panel" style="display:none">
-  <h3>Freebuff 中文 · 设置</h3>
-  <div class="sub"></div>
-  <div class="row"><span>模式</span>
-    <div class="seg">
-      <label><input type="radio" name="mode" value="zh">仅中文</label>
-      <label><input type="radio" name="mode" value="bi">中英对照</label>
-      <label><input type="radio" name="mode" value="off">原文（关闭）</label>
-    </div>
-  </div>
-  <div class="row"><label><input type="checkbox" class="fuzzy">长句模糊匹配（近似句也套用已有译文）</label></div>
-  <div class="row"><div class="stats"></div></div>
-  <div class="row">
-    <button class="btn primary" data-act="rescan">重新扫描</button>
-    <button class="btn" data-act="export">导出漏译 JSON</button>
-    <button class="btn" data-act="copy">复制漏译</button>
-    <button class="btn" data-act="clear">清空漏译</button>
-  </div>
-  <div class="row">
-    <div style="flex:1">
-      <div style="font-size:12px;margin-bottom:4px">词典热更新（改词条不用重装脚本）</div>
-      <input type="text" class="dicturl" placeholder="可选：词典 JSON 的 CDN 地址（jsDelivr / 自己的 Worker）">
-      <div class="hint">留空 = 只用脚本内置词典。填地址后点「拉取词典」。</div>
-      <div style="margin-top:6px;display:flex;gap:6px">
-        <button class="btn" data-act="fetchdict">拉取词典</button>
-        <button class="btn" data-act="clearcache">清缓存</button>
-      </div>
-    </div>
-  </div>
-  <div class="hint">匹配顺序：归一化整句 → 变量句正则 → 长句模糊。没翻译的句子会进「漏译」列表，导出后补进词典即可。<br>
-  只在 <code>freebuff.com</code> 生效；<code>/app</code> 工作区不翻译。</div>
-</div>
-<div class="toast"></div>
-`;
+/** 小工具：创建元素（属性 / 文本 / 子节点） */
+function el(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k === 'style') node.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) {
+    if (c == null || c === false) continue;
+    node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return node;
+}
 
 export function createPanel({ host, engine, settings, version, save, createMergedDict }) {
   let open = false;
@@ -84,51 +65,64 @@ export function createPanel({ host, engine, settings, version, save, createMerge
     rootEl.id = 'fb-zh-root';
     rootEl.setAttribute('data-fb-zh-skip', '');
     shadow = rootEl.attachShadow({ mode: 'open' });
+
     const style = document.createElement('style');
     style.textContent = STYLE;
     shadow.appendChild(style);
-    const wrap = document.createElement('div');
-    wrap.innerHTML = HTML;
-    shadow.appendChild(wrap);
 
-    panelEl = shadow.querySelector('.panel');
-    statsEl = shadow.querySelector('.stats');
-    subEl = shadow.querySelector('.sub');
-    toastEl = shadow.querySelector('.toast');
-    urlInput = shadow.querySelector('.dicturl');
-    urlInput.value = settings.dictUrl || '';
+    const fab = el('button', { class: 'fab', title: 'Freebuff 中文设置', text: '中' });
+    fab.addEventListener('click', () => toggle());
 
-    shadow.querySelector('.fab').addEventListener('click', () => toggle());
-    shadow.querySelectorAll('input[name=mode]').forEach((r) => {
-      if (r.value === settings.mode) r.checked = true;
-      r.addEventListener('change', () => {
-        if (!r.checked) return;
-        settings.mode = r.value;
-        engine.setMode(r.value);
+    subEl = el('div', { class: 'sub' });
+    statsEl = el('div', { class: 'stats' });
+    toastEl = el('div', { class: 'toast' });
+
+    // 模式切换
+    const modeInputs = [];
+    const seg = el('div', { class: 'seg' });
+    for (const [val, labelText] of [['zh', '仅中文'], ['bi', '中英对照'], ['off', '原文（关闭）']]) {
+      const input = el('input', { type: 'radio', name: 'mode', value: val });
+      if (settings.mode === val) input.checked = true;
+      input.addEventListener('change', () => {
+        if (!input.checked) return;
+        settings.mode = val;
+        engine.setMode(val);
         persist();
         refresh();
       });
-    });
-    const fz = shadow.querySelector('.fuzzy');
-    fz.checked = settings.fuzzy !== false;
-    fz.addEventListener('change', () => {
-      settings.fuzzy = fz.checked;
+      modeInputs.push(input);
+      seg.appendChild(el('label', {}, [input, document.createTextNode(labelText)]));
+    }
+
+    // 模糊匹配
+    const fuzzyInput = el('input', { type: 'checkbox', class: 'fuzzy' });
+    fuzzyInput.checked = settings.fuzzy !== false;
+    fuzzyInput.addEventListener('change', () => {
+      settings.fuzzy = fuzzyInput.checked;
       engine.setMode(settings.mode);
       persist();
       refresh();
     });
 
-    shadow.querySelector('[data-act=rescan]').addEventListener('click', () => { engine.rescan(); refresh(); });
-    shadow.querySelector('[data-act=export]').addEventListener('click', () => {
-      host.download('freebuff-zh-missing.json', engine.exportMissing());
-      toast('已导出漏译 JSON');
-    });
-    shadow.querySelector('[data-act=copy]').addEventListener('click', async () => {
-      const ok = await host.copy(JSON.stringify(engine.missingAsObject(), null, 1));
-      toast(ok ? '已复制漏译列表到剪贴板' : '复制失败，请用导出');
-    });
-    shadow.querySelector('[data-act=clear]').addEventListener('click', () => { engine.clearMissing(); refresh(); toast('已清空漏译'); });
-    shadow.querySelector('[data-act=fetchdict]').addEventListener('click', async () => {
+    // 按钮
+    const btn = (text, onClick, primary = false) =>
+      el('button', { class: primary ? 'btn primary' : 'btn', text, onclick: onClick });
+
+    const actions = el('div', { class: 'row' }, [
+      btn('重新扫描', () => { engine.rescan(); refresh(); }, true),
+      btn('导出漏译 JSON', () => { host.download('freebuff-zh-missing.json', engine.exportMissing()); toast('已导出漏译 JSON'); }),
+      btn('复制漏译', async () => {
+        const ok = await host.copy(JSON.stringify(engine.missingAsObject(), null, 1));
+        toast(ok ? '已复制漏译列表到剪贴板' : '复制失败，请用导出');
+      }),
+      btn('清空漏译', () => { engine.clearMissing(); refresh(); toast('已清空漏译'); }),
+    ]);
+
+    // 词典热更新
+    urlInput = el('input', { type: 'text', class: 'dicturl', placeholder: '可选：词典 JSON 的 CDN 地址（jsDelivr / 自己的 Worker）' });
+    urlInput.value = settings.dictUrl || '';
+
+    const fetchBtn = btn('拉取词典', async () => {
       const url = urlInput.value.trim();
       if (!url) { toast('请先填写词典地址'); return; }
       settings.dictUrl = url;
@@ -145,7 +139,7 @@ export function createPanel({ host, engine, settings, version, save, createMerge
         refresh();
       } catch { toast('词典 JSON 解析失败'); }
     });
-    shadow.querySelector('[data-act=clearcache]').addEventListener('click', () => {
+    const clearCacheBtn = btn('清缓存', () => {
       host.storage.set('fbzh.remoteDict', '');
       settings.dictUrl = '';
       urlInput.value = '';
@@ -153,6 +147,40 @@ export function createPanel({ host, engine, settings, version, save, createMerge
       toast('已清空远程词典缓存，刷新页面后生效');
     });
 
+    const dictRow = el('div', { class: 'row' }, [
+      el('div', { style: 'flex:1' }, [
+        el('div', { style: 'font-size:12px;margin-bottom:4px', text: '词典热更新（改词条不用重装脚本）' }),
+        urlInput,
+        el('div', { class: 'hint', text: '留空 = 只用脚本内置词典。填地址后点「拉取词典」。' }),
+        el('div', { style: 'margin-top:6px;display:flex;gap:6px' }, [fetchBtn, clearCacheBtn]),
+      ]),
+    ]);
+
+    const footer = el('div', { class: 'hint' }, [
+      '匹配顺序：归一化整句 → 变量句正则 → 长句模糊。没翻译的句子会进「漏译」列表，导出后补进词典即可。',
+      el('br'),
+      '只在 ',
+      el('code', { text: 'freebuff.com' }),
+      ' 生效；',
+      el('code', { text: '/app' }),
+      ' 工作区不翻译。',
+    ]);
+
+    panelEl = el('div', { class: 'panel' }, [
+      el('h3', { text: 'Freebuff 中文 · 设置' }),
+      subEl,
+      el('div', { class: 'row' }, [el('span', { text: '模式' }), seg]),
+      el('div', { class: 'row' }, [el('label', {}, [fuzzyInput, document.createTextNode('长句模糊匹配（近似句也套用已有译文）')])]),
+      el('div', { class: 'row' }, [statsEl]),
+      actions,
+      dictRow,
+      footer,
+    ]);
+    panelEl.style.display = 'none';
+
+    shadow.appendChild(fab);
+    shadow.appendChild(panelEl);
+    shadow.appendChild(toastEl);
     (document.body || document.documentElement).appendChild(rootEl);
     refresh();
   }
