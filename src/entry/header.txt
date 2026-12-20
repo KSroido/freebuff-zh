@@ -1,0 +1,20 @@
+// ==UserScript==
+// @name         Freebuff 中文化插件
+// @namespace    freebuff-zh
+// @version      __VERSION__
+// @description  Freebuff 网站中文化：词典整句替换 + 归一化容错 + 漏译收集。参考 github-chinese 的做法，非机器翻译。
+// @author       freebuff-zh
+// @match        https://freebuff.com/*
+// @match        https://www.freebuff.com/*
+// @run-at       document-start
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
+// @grant        GM_xmlhttpRequest
+// @grant        GM_setClipboard
+// @grant        GM_addStyle
+// @connect      cdn.jsdelivr.net
+// @connect      raw.githubusercontent.com
+// @connect      *
+// @noframes
+// ==/UserScript==

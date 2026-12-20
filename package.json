@@ -1,0 +1,16 @@
+{
+  "name": "freebuff-zh",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Freebuff 网站中文化油猴脚本（核心代码可复用于 WXT 扩展）",
+  "type": "module",
+  "scripts": {
+    "merge": "node scripts/merge.mjs",
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/merge.mjs && node scripts/check.mjs && node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
