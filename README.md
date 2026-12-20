@@ -2,7 +2,7 @@
 
 给 [freebuff.com](https://freebuff.com) 加一层中文界面。做法参考 [github-chinese](https://github.com/maboloshi/github-chinese)：**人工词典 + 整句归一化匹配 + MutationObserver**，不是机器翻译，不联网、不外发页面文本。
 
-- 安装文件：`dist/freebuff-zh.user.js`（可读版，145 KB） / `dist/freebuff-zh.min.user.js`（压缩版，125 KB，功能相同）
+- 安装文件：`dist/freebuff-zh.user.js`（可读版，171 KB） / `dist/freebuff-zh.min.user.js`（压缩版，148 KB，功能相同）
 - 核心代码在 `src/core/`，**不含任何 `GM_*` / `chrome.*`**，可原样复用到 WXT 扩展（见下文）
 
 ## 安装（手动验证）
@@ -17,9 +17,9 @@
 
 | 能力 | 说明 |
 |---|---|
-| 词典整句替换 | 按归一化后的英文整句查表（`src/dict/zh.json` 1,272 条 + `src/dict/docs.json` 182 条），只改文本节点的值，不动 React 的节点结构 |
+| 词典整句替换 | 按归一化后的英文整句查表（`src/dict/zh.json` 1,309 条 + `src/dict/docs.json` 503 条，共 1,812 条），只改文本节点的值，不动 React 的节点结构 |
 | 归一化容错 | 弯直引号、省略号、连字符、NBSP、多余空格、大小写、句末标点差异都会归一；站点改标点不改语义 → 依然命中 |
-| 变量句正则 | 66 条规则：`Worked for 24s` → `耗时 24 秒`、`Dec 18, 2026 · 8 min read` → `2026 年 12 月 18 日 · 8 分钟阅读`、`Trusted by 1,173,235 developers` 等 |
+| 变量句正则 | 84 条规则：`Worked for 24s` → `耗时 24 秒`、`Dec 18, 2026 · 8 min read` → `2026 年 12 月 18 日 · 8 分钟阅读`、`Trusted by 1,173,235 developers` 等 |
 | 长句模糊兜底 | 归一化后 token 重合度 ≥ 0.72 且长度 ≥ 24 字符的近似句套用已有译文（面板可关）；短句不走模糊（避免 `Save`/`Saved` 误配） |
 | 行内拆分句折叠 | `One <span>free</span> AI<br>for <span>everything</span>`、拆词动画段落（`<span class="hd-word">` × N）、带 `<code>` 的句子，整句查表后按原节点折叠，保留 `<code>` 标签和图标 |
 | 属性翻译 | `placeholder`、`title`、`aria-label`、`alt`，以及 `document.title` |
@@ -29,7 +29,7 @@
 | 范围控制 | 只在 `freebuff.com` 生效；`/app` 工作区（用户自己的代码/对话）整段跳过；`code/pre/textarea/contenteditable` 不翻 |
 | 抗 React 重渲染 | MutationObserver 监听 `childList/characterData/attributes`，RSC 流式渲染和客户端重渲染覆盖后自动补译；流式拆句 380ms 后重试 |
 
-统计（实测注入结果）：首页 118 个文本节点 + 21 处整句折叠 + 34 个属性；`/live` 页 178 text + 国家名全部中文；`/docs/install` 侧栏与正文标题全中文。
+实测（注入最终构建后统计）：`/` 100 节点 + 20 处折叠 + 34 属性；`/code` 126 + 34 + 33；`/trust` 99 + 3 + 10（残留仅 Cowork/Buffy/GitHub/Discord）；`/live` 179 + 2 + 10（165 个国家名全部中文）；`/docs/themes` 66 + 2 + 24（残留仅 Buffy/GitHub）；`/store` 64 + 16 + 10（残留仅 Cowork/Buffy）；`/docs/*` 33 页壳层残留 135 条，全部是专名、文件路径、命令与时点。
 
 ## 刻意不翻的部分（与 github-chinese 一致的边界）
 

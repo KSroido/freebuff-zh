@@ -74,10 +74,10 @@ export function createDict({ entries = {}, rules = [] } = {}) {
     if (hit) return { zh: hit.zh, en: hit.en, kind: 'exact' };
     if (compiledRules.length) {
       const n = normalize(raw);
+      const rawTrim = String(raw).replace(/\s+/g, ' ').trim();
       for (const r of compiledRules) {
-        if (r.re.test(n)) {
-          return { zh: n.replace(r.re, r.to), en: raw, kind: 'rule' };
-        }
+        const cand = r.re.test(n) ? n : (r.re.test(rawTrim) ? rawTrim : null);
+        if (cand !== null) return { zh: cand.replace(r.re, r.to), en: raw, kind: 'rule' };
       }
     }
     if (opts.fuzzy !== false) return fuzzyLookup(raw);

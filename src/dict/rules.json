@@ -262,5 +262,77 @@
  {
   "re": "^(\\d+) minutes?$",
   "to": "$1 分钟"
+ },
+ {
+  "re": "^Connect (.+)$",
+  "to": "连接 $1"
+ },
+ {
+  "re": "^Download Freebuff for (.+)$",
+  "to": "下载 Freebuff（$1）"
+ },
+ {
+  "re": "^(\\d[\\d,.]*[KM]?) stars on GitHub$",
+  "to": "GitHub 上 $1 个星标"
+ },
+ {
+  "re": "^Star Codebuff on GitHub \\((.+) stars\\)$",
+  "to": "在 GitHub 上给 Codebuff 点星（$1 星标）"
+ },
+ {
+  "re": "^Interactive globe showing activity in (\\d+) countries\\. Drag or use the left and right arrow keys to rotate\\. Country totals are listed below\\.$",
+  "to": "交互式地球，显示 $1 个国家的活跃情况。可拖动或按左右方向键旋转。各国总数列在下方。"
+ },
+ {
+  "re": "^Watch (.+) on YouTube$",
+  "to": "在 YouTube 观看 $1"
+ },
+ {
+  "re": "^· (\\d+) pass$",
+  "to": "· $1 通过"
+ },
+ {
+  "re": "^· (\\d+) fail$",
+  "to": "· $1 失败"
+ },
+ {
+  "re": "^(\\d+) pass$",
+  "to": "$1 通过"
+ },
+ {
+  "re": "^(\\d+) fail$",
+  "to": "$1 失败"
+ },
+ {
+  "re": "^(\\d+) fail · (\\d+) pass$",
+  "to": "$1 失败 · $2 通过"
+ },
+ {
+  "re": "^(\\d+) pass · (\\d+) fail$",
+  "to": "$1 通过 · $2 失败"
+ },
+ {
+  "re": "^Collapse (.+)$",
+  "to": "收起 $1"
+ },
+ {
+  "re": "^Expand (.+)$",
+  "to": "展开 $1"
+ },
+ {
+  "re": "^Hide pages$",
+  "to": "隐藏页面"
+ },
+ {
+  "re": "^More pages$",
+  "to": "更多页面"
+ },
+ {
+  "re": "^Breadcrumb$",
+  "to": "面包屑导航"
+ },
+ {
+  "re": "^(\\d+) files?$",
+  "to": "$1 个文件"
  }
 ]

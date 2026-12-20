@@ -8,7 +8,7 @@ export const EXCLUDE_SELECTOR = [
   '.notranslate', '[translate="no"]', '[data-fb-zh-skip]', '#fb-zh-root', '#fb-zh-toast',
 ].join(',');
 
-const INTERACTIVE = 'a, button, input, select, textarea, option, label, summary, [role="button"], [role="link"], [onclick]';
+const INTERACTIVE = 'button, input, select, textarea, option, label, summary, [role="button"], [role="link"], [onclick]';
 const INLINE_DISPLAY = new Set(['inline', 'inline-block', 'inline-flex', 'inline-grid', 'contents', 'inline-table']);
 const MAX_JOIN_LEN = 260;
 const MAX_SLOTS = 30;
@@ -104,24 +104,30 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
     if (st && raw === st.out) return;           // 已经是我们写的中文
     if (hasCJK(trimmed)) return;                // 本身就是中文（或已被别的扩展翻译）
     if (!hasWords(trimmed)) return;
+    // 所在元素已被整句折叠过（例如切到中文后剩下的品牌名），不再逐节点处理
+    for (let el = node.parentElement, i = 0; el && i < 4; el = el.parentElement, i++) {
+      if (isCollapsed(el)) return;
+    }
 
     // 拆词动画的单词碎片（<span>word</span> × N）：不要逐词翻，交给整句折叠
-    if (isSplitWordNode(node)) {
-      if (tryCollapse(node)) return;
+    const splitWord = isSplitWordNode(node);
+    if (splitWord) {
+      if (tryCollapse(node, { allowKeep: true })) return;
       return;
     }
 
     const hit = dict.lookup(trimmed, { fuzzy: settings.fuzzy !== false });
     if (hit) {
-      // 若整句被拆在相邻的行内元素里（如按钮 "Download for" + <span>Windows</span>），
-      // 优先整句折叠，避免只翻片段
-      if (tryCollapse(node, { recordMissing: false })) return;
+      // 若整句被拆在相邻的行内元素里（如 "Worked" + <span>for 24s</span>），优先整句折叠，避免只翻片段
+      if (tryCollapse(node, { recordMissing: false, force: true }) === true) return;
       applyText(node, raw, trimmed, hit);
       return;
     }
 
     // 精确没命中：可能是被内联标签/span 拆成片段的整句 → 尝试按元素整体折叠
-    if (tryCollapse(node)) return;
+    const collapsed = tryCollapse(node);
+    if (collapsed === true) return;
+    if (collapsed === 'pending' && bumpPending(node) <= 1) return;
 
     // 短串可能是流式渲染还没写完，稍后再试
     if (trimmed.length <= 90 && (recheck.get(node) || 0) < 3) {
@@ -133,12 +139,19 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
     recordMissing(trimmed);
   }
 
+  function fitPunct(zh, src) {
+    const s = (src || '').trim();
+    if (/[.!?…]$/.test(s)) return zh;
+    return zh.replace(/[。.]+$/, '');
+  }
+
   function applyText(node, raw, trimmed, hit) {
     const lead = raw.slice(0, raw.indexOf(trimmed));
     const trail = raw.slice(raw.indexOf(trimmed) + trimmed.length);
+    const zh = fitPunct(hit.zh, trimmed);
     const out = settings.mode === 'bi'
-      ? `${lead}${trimmed}（${hit.zh}）${trail}`
-      : `${lead}${hit.zh}${trail}`;
+      ? `${lead}${trimmed}（${zh}）${trail}`
+      : `${lead}${zh}${trail}`;
     textState.set(node, { orig: raw, out });
     node.nodeValue = out;
     state.stats.nodes++;
@@ -146,7 +159,7 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
   }
 
   const SPLIT_TAGS = new Set(['SPAN', 'EM', 'STRONG', 'B', 'I', 'MARK', 'SMALL']);
-  /** 是否是被拆成单词的动画句子里的一片（<span class="hd-word">expiry </span>） */
+  /** 是否是被拆成单词的动画句子里的一片（<span class="hd-word">expiry </span> × N） */
   function isSplitWordNode(node) {
     const t = node.nodeValue.trim();
     if (!t || /\s/.test(t)) return false;
@@ -154,9 +167,17 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
     if (!p || !SPLIT_TAGS.has(p.tagName) || p.childElementCount > 0) return false;
     const gp = p.parentElement;
     if (!gp) return false;
-    let same = 0;
-    for (const c of gp.children) if (c.tagName === p.tagName) same++;
-    return same >= 3;
+    let same = 0, withSpace = 0;
+    for (const c of gp.children) {
+      if (c.tagName !== p.tagName) continue;
+      same++;
+      if (/\s$/.test(c.textContent || '')) withSpace++;
+    }
+    if (same < 2) return false;
+    // 必须像「一句话被拆成单词」：整句够长，且多数片段带词尾空格（或整句以句末标点结束）
+    const gpText = normalize(gp.textContent || '');
+    if (gpText.length < 20) return false;
+    return withSpace / same >= 0.5 || /[.!?]$/.test(gpText);
   }
 
   // ---------- 行内拆分句折叠（h1 里 One <span>free</span> AI 这类） ----------
@@ -182,16 +203,17 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
       for (let c = parent.firstChild; c; c = c.nextSibling) {
         if (c.nodeType === 3) {
           if (c.nodeValue.trim() || c.nodeValue.includes(' ')) {
-            const slot = { node: c, orig: c.nodeValue };
+            const slot = { node: c, orig: origOf(c) };
             if (keep) slot.keep = true;
             slots.push(slot);
           }
         } else if (c.nodeType === 1) {
           if (c.tagName === 'BR') { brs.push(slots.length); continue; }
           if (c.tagName === 'IMG' || c.tagName === 'SVG') continue;
-          if (c.tagName === 'A' || c.tagName === 'BUTTON') { hasAnchor = true; continue; }
+          if (c.tagName === 'BUTTON') { hasAnchor = true; continue; }
           if (c.tagName === 'SCRIPT' || c.tagName === 'STYLE') { hasAnchor = true; continue; }
-          walk(c, keep || c.tagName === 'CODE' || c.tagName === 'KBD');
+          const keepChild = keep || c.tagName === 'CODE' || c.tagName === 'KBD' || c.tagName === 'A';
+          walk(c, keepChild);
         }
       }
     };
@@ -199,12 +221,21 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
     return { slots, brs, hasAnchor };
   }
 
+  /** @type {WeakMap<Text, string>} 折叠时记录每个 slot 的原始文本（未折叠的 keep slot 无需记） */
+  const slotOrig = new WeakMap();
+  /** @type {WeakMap<Element, {joined: string, at: number}>} 流式渲染稳定性检查 */
+  const seenJoin = new WeakMap();
+
+  function origOf(node) {
+    const st = textState.get(node);
+    if (st) return st.orig;
+    const so = slotOrig.get(node);
+    if (so !== undefined) return so;
+    return node.nodeValue;
+  }
+
   function joinedFromSlots(el) {
-    // 文本节点优先用「原文」（可能已被单节点翻译过），元素边界补空格（span 拆词的情况）
-    const origOf = (node) => {
-      const st = textState.get(node);
-      return st ? st.orig : node.nodeValue;
-    };
+    // 文本节点优先用「原文」（可能已被单节点翻译或折叠过），元素边界补空格（span 拆词的情况）
     let out = '';
     const walk = (parent, isRoot) => {
       for (let c = parent.firstChild; c; c = c.nextSibling) {
@@ -223,17 +254,30 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
     return out;
   }
 
+  /** 统计某文本节点因「等待渲染稳定」被推迟的次数；超过上限就强制按当前状态处理 */
+  const pendingCount = new WeakMap();
+  function bumpPending(node) {
+    const n = (pendingCount.get(node) || 0) + 1;
+    pendingCount.set(node, n);
+    return n;
+  }
+
   function tryCollapse(textNode, opts = {}) {
-    const recordMissing = opts.recordMissing !== false;
+    const shouldRecord = opts.recordMissing !== false;
+    const force = opts.force === true || (pendingCount.get(textNode) || 0) >= 1;
     let el = textNode.parentElement;
     if (!el) return false;
     if (excludedElement(el)) return false;
-    // 快速剪枝：父子都是「只有一个子节点」的元素，不可能构成拆句
-    if (el.childNodes.length <= 1) {
+    // 快速剪枝：父元素只有这一段文本时不可能构成拆句
+    if (el.childNodes.length === 1 && el.children.length === 0) {
       const p = el.parentElement;
-      if (!p || p.children.length <= 1) return false;
-    } else if (el.childNodes.length <= 2 && el.textContent.trim() === textNode.nodeValue.trim()) {
-      return false;
+      if (!p) return false;
+      let chunks = 0;
+      for (const c of p.childNodes) {
+        if (c.nodeType === 3 && c.nodeValue.trim()) chunks++;
+        else if (c.nodeType === 1) chunks++;
+      }
+      if (chunks <= 1) return false;
     }
     // 向上找到第一个「纯行内子节点 + 多段文本」的元素，最多爬 4 层
     let target = null;
@@ -245,14 +289,31 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
       const { slots, brs, hasAnchor } = collectSlots(cur);
       if (hasAnchor) continue;
       if (slots.length < 2) continue;
-      const joined = normalize(joinedFromSlots(cur));
+      // 只允许「可写且含英文」的 slot 至少一个
+      if (!slots.some((s) => !s.keep && /[A-Za-z]{2,}/.test(s.node.nodeValue))) continue;
+      // 带链接/行内代码的分组（keep slot）默认不折叠，除非是拆词动画句（allowKeep）
+      if (!opts.allowKeep && slots.some((s) => s.keep)) continue;
+      const rawJoined = joinedFromSlots(cur);
+      const joined = normalize(rawJoined);
       if (joined.length < 3 || joined.length > MAX_JOIN_LEN) continue;
-      target = { el: cur, slots, brs, joined };
+      // 流式渲染：句子的 span 是逐个到达的，等它 150ms 不再变化再折叠，避免先用半句命中短片段的词条
+      const now = Date.now();
+      const prev = seenJoin.get(cur);
+      if (!force && (!prev || prev.joined !== joined)) {
+        seenJoin.set(cur, { joined, at: now });
+        recheckTimers.push(setTimeout(() => { if (textNode.isConnected) handleText(textNode); }, 220));
+        return 'pending';
+      }
+      if (!force && now - prev.at < 120) {
+        recheckTimers.push(setTimeout(() => { if (textNode.isConnected) handleText(textNode); }, 180));
+        return 'pending';
+      }
+      target = { el: cur, slots, brs, joined, rawJoined };
       // 找到最贴近的（最小的）候选就停
       const hit = dict.lookup(joined, { fuzzy: settings.fuzzy !== false });
       if (hit) { applyCollapse(target, hit); return true; }
     }
-    if (target && recordMissing) {
+    if (target && shouldRecord) {
       // 能折叠但词典没命中：记录整句漏译，便于补充词条
       recordMissing(target.joined);
     }
@@ -265,14 +326,15 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
       const mid = zh.length / 2;
       let best = -1;
       let bestDist = 1e9;
+      // 优先在中文标点处断行（中文语感）
       for (let i = 1; i < zh.length - 1; i++) {
-        if ('，。；：、 —-'.includes(zh[i])) {
+        if ('，。；：、'.includes(zh[i])) {
           const d = Math.abs(i - mid);
           if (d < bestDist) { bestDist = d; best = i; }
         }
       }
       if (best > 0) return [zh.slice(0, best + 1).trim(), zh.slice(best + 1).trim()];
-      // 没有标点就按空格找
+      // 退而求其次：空格
       for (let i = 0; i < zh.length; i++) {
         if (zh[i] === ' ' && Math.abs(i - mid) < bestDist) { bestDist = Math.abs(i - mid); best = i; }
       }
@@ -282,14 +344,27 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
     return [zh];
   }
 
-  function applyCollapse({ el, slots, brs, joined }, hit) {
+  /** 元素是否处于「已折叠且内容未被替换」状态；被 React 重建后自动作废旧记录 */
+  function isCollapsed(el) {
+    const w = wrapState.get(el);
+    if (!w) return false;
+    if (w.items.length && !w.items[0][0].isConnected) {
+      wrapState.delete(el);
+      wrapStates.delete(el);
+      return false;
+    }
+    return true;
+  }
+
+  function applyCollapse({ el, slots, brs, joined, rawJoined }, hit) {
     const prev = wrapState.get(el);
-    if (prev && prev.out === hit.zh) return;
+    const zh = fitPunct(hit.zh, rawJoined || joined);
+    if (prev && prev.out === zh) return;
     let pieces;
     if (settings.mode === 'bi') {
-      pieces = [joined.trim() + '（' + hit.zh + '）'];
+      pieces = [joined.trim() + '（' + zh + '）'];
     } else {
-      pieces = splitByBr(hit.zh, brs.length);
+      pieces = splitByBr(zh, brs.length);
     }
     const items = [];
     // 只往「非 keep」的 slot 里写（code/kbd 里的原文保留，当作行内代码标签）
@@ -304,7 +379,8 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
       items.push([slots[i].node, slots[i].orig]);
       slots[i].node.nodeValue = val;
     }
-    const out = pieces.join('\n');
+    for (const s of slots) if (slotOrig.get(s.node) === undefined) slotOrig.set(s.node, s.orig);
+    const out = zh;
     wrapState.set(el, { items, out });
     wrapStates.add(el);
     state.stats.collapsed++;
@@ -320,8 +396,12 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
     if (scope.nodeType === 1 && scope.matches('[placeholder],[title],[aria-label],[alt]')) els.push(scope);
     for (const el of scope.querySelectorAll('[placeholder],[title],[aria-label],[alt]')) els.push(el);
     for (const el of els) {
-      if (excludedElement(el)) continue;
-      if (el.closest && el.closest(EXCLUDE_SELECTOR)) continue;
+      if (el.id === 'fb-zh-root') continue;
+      if (el.matches && el.matches('[data-fb-zh-skip], .notranslate, [translate="no"]')) continue;
+      // 元素本身是 textarea / code 之类（被排除翻译文本）时，仍要翻它的 placeholder/title/aria-label；
+      // 只有祖先被排除才跳过
+      const anc = el.closest ? el.closest(EXCLUDE_SELECTOR) : null;
+      if (anc && anc !== el) continue;
       for (const a of ATTRS) {
         const v = el.getAttribute(a);
         if (!v) continue;
@@ -333,7 +413,8 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
         if (!map) attrState.set(el, (map = new Map()));
         const cur = map.get(a);
         if (cur && cur.out === v) continue;
-        const out = settings.mode === 'bi' ? `${trimmed}（${hit.zh}）` : hit.zh;
+        const zh = fitPunct(hit.zh, trimmed);
+        const out = settings.mode === 'bi' ? `${trimmed}（${zh}）` : zh;
         el.setAttribute(a, out);
         map.set(a, { orig: v, out });
         state.stats.attrs++;
@@ -514,6 +595,7 @@ export function createEngine({ host, dict, settings, version = '0.0.0', storageK
     get dict() { return dict; },
     _applyCollapse: applyCollapse,
     _wrapStates: wrapStates,
+    _debug: { tryCollapse, isInlineOnly, collectSlots, joinedFromSlots, handleText },
     version,
     host,
   };

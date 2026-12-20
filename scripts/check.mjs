@@ -19,7 +19,7 @@ function audit(name, obj) {
   const dups = [];
   for (const [en, val] of Object.entries(obj)) {
     if (!val || !String(val).trim()) { empty.push(en); continue; }
-    if (!/[\u3400-\u9fff]/.test(val)) noCJK.push(`${en} => ${val}`);
+    if (!/[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/.test(val)) noCJK.push(`${en} => ${val}`);
     const k = lookupKey(en);
     if (seen.has(k)) dups.push(`${k} | "${seen.get(k)}" vs "${val}"`);
     seen.set(k, val);
