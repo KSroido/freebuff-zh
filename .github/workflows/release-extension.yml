@@ -49,15 +49,17 @@ jobs:
           npm run build            # 合并词典 → 体检 → 打 dist/freebuff-zh.user.js
           npm run zip              # .output/*-chrome.zip（打包保留，Edge/Chrome 暂不提交）
           npm run zip:firefox      # .output/*-firefox.zip + .output/*-sources.zip
+          # upload-artifact / gh-release 默认忽略以点开头的隐藏目录（.output），拷到 artifacts/
+          mkdir -p artifacts && cp .output/*.zip artifacts/
 
       - name: List artifacts
-        run: ls -la .output/*.zip
+        run: ls -la artifacts/*.zip
 
       - name: Upload zips as workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: freebuff-zh-extension-zips
-          path: .output/*.zip
+          path: artifacts/*.zip
           if-no-files-found: error
 
       # Firefox AMO 凭证来自仓库 Secrets（Settings → Secrets and variables → Actions）
@@ -122,7 +124,7 @@ jobs:
           name: ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            .output/*-firefox.zip
-            .output/*-sources.zip
-            .output/*-chrome.zip
+            artifacts/*-firefox.zip
+            artifacts/*-sources.zip
+            artifacts/*-chrome.zip
             dist/freebuff-zh.user.js
